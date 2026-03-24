@@ -1,0 +1,14 @@
+# NETWORK PORT SCANNER-DGC
+# No external dependencies required - uses only Python standard library
+
+# Python 3.8+ required
+# All modules used are built-in:
+# - tkinter (GUI)
+# - socket (networking)
+# - threading (concurrency)
+# - sqlite3 (database)
+# - subprocess (system calls)
+# - json, csv (data formats)
+# - datetime, time (timestamps)
+# - ipaddress, re (parsing)
+# - os, sys, platform (system info)
