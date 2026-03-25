@@ -1,8 +1,14 @@
 # NETWORK PORT SCANNER-DGC
-# No external dependencies required - uses only Python standard library
-
 # Python 3.8+ required
-# All modules used are built-in:
+
+# Core dependencies
+requests>=2.31.0
+reportlab>=4.0.0
+PyPDF2>=3.0.0
+schedule>=1.2.0
+pycryptodome>=3.19.0
+
+# Built-in modules used:
 # - tkinter (GUI)
 # - socket (networking)
 # - threading (concurrency)
@@ -12,3 +18,9 @@
 # - datetime, time (timestamps)
 # - ipaddress, re (parsing)
 # - os, sys, platform (system info)
+# - ssl (certificate analysis)
+# - argparse (CLI)
+# - struct (raw sockets)
+# - hashlib (distributed scanning)
+# - http.server (API server)
+# - abc, importlib (plugin system)

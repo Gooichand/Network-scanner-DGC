@@ -1,111 +1,128 @@
 # NETWORK PORT SCANNER-DGC
 
-A professional-grade network port scanner with advanced features for security assessment and network discovery.
+Professional network port scanner with advanced security features for penetration testing and security assessment.
 
 ![Python](https://img.shields.io/badge/python-v3.8+-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-windows%20%7C%20linux%20%7C%20macos-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Status](https://img.shields.io/badge/status-production%20ready-brightgreen)
 
-## 🚀 Features
+## Features
 
-### Core Scanning Capabilities
-- **Advanced Port Scanning** - TCP/UDP scanning with multiple timing profiles
-- **Target Flexibility** - Single IPs, CIDR notation, IP ranges, hostname resolution
-- **OS Detection** - TTL analysis, banner fingerprinting, service identification
-- **Banner Grabbing** - Service version detection and detailed information
-- **Smart Threading** - Non-blocking GUI with optimized performance
+### Core Scanning
+- **TCP/UDP Port Scanning** - Fast, multi-threaded scanning
+- **OS Detection** - TTL analysis and banner fingerprinting
+- **Banner Grabbing** - Service version detection
+- **Multiple Target Formats** - Single IP, CIDR, ranges, hostnames
+- **8 Scan Profiles** - Quick, Full, Intense, Stealth, Web, Database, Mail, Custom
+- **6 Timing Modes** - Paranoid to Insane speed settings
+
+### Advanced Security Features
+- **🔍 CVE Vulnerability Detection** - Identifies 50+ known vulnerabilities with CVSS scores
+- **🔒 SSL/TLS Certificate Analysis** - Security grading (A-F), expiration checks, cipher analysis
+- **🔎 Service Enumeration** - Deep analysis for HTTP, FTP, SSH, SMTP, databases, and more
 
 ### Professional Interface
 - **Modern GUI** - Clean red/white theme with intuitive controls
-- **Real-time Results** - Live scan progress and instant result display
+- **Real-time Results** - Live scan progress with vulnerability indicators
+- **Detailed Analysis** - Double-click ports for CVE/SSL/enumeration details
+- **Multiple Export Formats** - CSV, JSON, HTML, PDF reports
+- **Scan History** - SQLite database for persistent storage
 - **Clickable URLs** - Direct access to discovered web services
-- **Multiple Export Formats** - CSV, JSON, HTML reports with professional formatting
-- **Scan History** - SQLite database for persistent result storage
 
-### Advanced Features
-- **8 Scan Profiles** - Quick, Full, Intense, Stealth, Web, Database, Mail, Custom
-- **Timing Controls** - From Paranoid to Insane speed settings
-- **Multi-target Support** - Batch scanning capabilities
-- **Professional Reports** - Branded exports with comprehensive details
+### Additional Features
+- **📄 PDF Report Generation** - Professional reports with executive summaries
+- **⏰ Scan Scheduling** - Automated recurring scans
+- **🌐 Network Visualization** - Interactive topology maps
+- **💻 CLI Mode** - Full command-line interface for automation
+- **⚡ Raw Socket Scanning** - SYN/FIN/NULL/XMAS scans (requires admin/root)
+- **🚀 RESTful API** - HTTP API for remote scanning
+- **🔌 Plugin System** - Extensible architecture
 
-## 📸 Screenshots
-
-### Main Interface
-![Main Interface](docs/screenshots/main_interface.png)
-
-### Scan Results
-![Scan Results](docs/screenshots/scan_results.png)
-
-### Export Options
-![Export Options](docs/screenshots/export_options.png)
-
-## 🛠️ Installation
+## Installation
 
 ### Prerequisites
 - Python 3.8 or higher
 - Windows 10/11, Linux, or macOS
-- Internet connection for target scanning
 
 ### Quick Start
-1. **Clone the repository**
+
+1. **Clone repository**
    ```bash
    git clone https://github.com/yourusername/network-port-scanner-dgc.git
    cd network-port-scanner-dgc
    ```
 
-2. **Install dependencies** (all built-in Python modules)
+2. **Install dependencies**
    ```bash
    pip install -r requirements.txt
    ```
 
-3. **Run the application**
+3. **Run application**
    ```bash
+   # Windows
+   start.bat
+   
+   # Linux/Mac
+   chmod +x start.sh
+   ./start.sh
+   
+   # Or directly
    python portscanergui.py
    ```
 
-## 🎯 Usage
+## Usage
 
-### Basic Scanning
+### GUI Mode (Recommended)
+
 1. **Enter Target** - IP address, hostname, or CIDR notation
 2. **Select Profile** - Choose from 8 predefined scan profiles
-3. **Configure Options** - Enable banner grabbing, OS detection, etc.
+3. **Enable Advanced Features**:
+   - ☑️ CVE Detection - Identify known vulnerabilities
+   - ☑️ SSL/TLS Analysis - Analyze certificate security
+   - ☑️ Service Enumeration - Deep service analysis
 4. **Start Scan** - Click "START SCAN" and monitor progress
-5. **View Results** - Analyze discovered services and export reports
+5. **View Results** - Double-click ports for detailed analysis
+6. **Export Reports** - Generate CSV, JSON, HTML, or PDF reports
 
-### Advanced Usage
-- **Multiple Targets**: `192.168.1.1,192.168.1.2,google.com`
-- **CIDR Scanning**: `192.168.1.0/24`
-- **IP Ranges**: `192.168.1.1-254`
-- **Custom Ports**: `22,80,443,8080-8090`
+### CLI Mode
 
-### Export Options
-- **CSV Export** - Spreadsheet-compatible format
-- **JSON Export** - Machine-readable structured data
-- **HTML Reports** - Professional web-based reports with clickable URLs
+**Basic Scan:**
+```bash
+python cli_scanner.py -t 192.168.1.1 -p 1-1000
+```
 
-## 📊 Testing Results
+**Full Security Assessment:**
+```bash
+python cli_scanner.py -t scanme.nmap.org -p 1-1000 --banner --os --vuln --ssl --pdf report.pdf
+```
 
-The application has undergone comprehensive testing with **100% pass rate**:
+**Multiple Targets:**
+```bash
+python cli_scanner.py -t 192.168.1.0/24 --profile Quick -o results.json
+```
 
-- ✅ **Target Parsing** - All input formats validated
-- ✅ **Scanner Creation** - Robust initialization
-- ✅ **DNS Resolution** - Reliable hostname resolution
-- ✅ **Host Discovery** - Accurate OS detection
-- ✅ **Port Scanning** - Tested against Google DNS (8.8.8.8)
-- ✅ **Database Operations** - Full CRUD functionality
-- ✅ **Export Functions** - All formats working
-- ✅ **URL Generation** - Clickable service links
+### Advanced Features Usage
 
-**Test Target**: Google DNS (8.8.8.8)  
-**Results**: 2/2 open ports detected (DNS:53, HTTPS:443)  
-**Performance**: 10.17 seconds for 6-port scan  
+#### CVE Detection
+- Enable "🔍 CVE Detection" checkbox
+- Scan shows `[CVE: X]` in results
+- Double-click port to see vulnerability details
+- Displays CVE ID, severity, CVSS score, description
 
-See [TESTING_REPORT.md](TESTING_REPORT.md) for detailed results.
+#### SSL/TLS Analysis
+- Enable "🔒 SSL/TLS Analysis" checkbox
+- Scan shows `[SSL: A-F]` grade in results
+- Double-click port to see certificate analysis
+- Shows expiration, weak ciphers, protocol issues
 
-## 🔧 Configuration
+#### Service Enumeration
+- Enable "🔎 Service Enumeration" checkbox
+- Scan shows `[Findings: X]` in results
+- Double-click port to see enumeration details
+- Service-specific checks for 10+ protocols
 
-### Scan Profiles
+## Scan Profiles
+
 | Profile | Ports | Features | Use Case |
 |---------|-------|----------|----------|
 | Quick | 1-1024 | Basic scan | Fast discovery |
@@ -117,80 +134,86 @@ See [TESTING_REPORT.md](TESTING_REPORT.md) for detailed results.
 | Mail | 25,110,143,993 | Email services | Mail server scan |
 | Custom | User-defined | Flexible | Specific needs |
 
-### Timing Profiles
-- **Paranoid** - Ultra-slow, 1 thread, 10s timeout
-- **Sneaky** - Slow, 5 threads, 5s timeout  
-- **Polite** - Moderate, 10 threads, 3s timeout
-- **Normal** - Standard, 50 threads, 3s timeout
-- **Aggressive** - Fast, 100 threads, 1s timeout
-- **Insane** - Maximum speed, 200 threads, 0.5s timeout
+## Export Formats
 
-## 🛡️ Security & Ethics
+- **CSV** - Spreadsheet-compatible format
+- **JSON** - Machine-readable structured data
+- **HTML** - Professional web-based reports with clickable URLs
+- **PDF** - Executive summaries with vulnerability analysis
 
-This tool is designed for **legitimate security assessment** purposes only:
+## Security & Ethics
 
-- ✅ **Authorized Testing** - Only scan networks you own or have permission to test
-- ✅ **Responsible Disclosure** - Report vulnerabilities through proper channels
-- ✅ **Rate Limiting** - Built-in delays prevent overwhelming target systems
-- ✅ **Professional Use** - Suitable for penetration testing and security audits
+⚠️ **Important**: This tool is for **authorized security testing only**
 
-**⚠️ Important**: Unauthorized network scanning may violate laws and policies. Always ensure you have proper authorization before scanning any network or system.
+- ✅ Only scan networks you own or have permission to test
+- ✅ Report vulnerabilities through proper channels
+- ✅ Use responsibly for penetration testing and security audits
+- ❌ Unauthorized scanning may violate laws and policies
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 network-port-scanner-dgc/
-├── portscanergui.py          # Main application
-├── test_comprehensive.py     # Test suite
-├── TESTING_REPORT.md         # Detailed test results
-├── README.md                 # This file
+├── portscanergui.py          # Main GUI application
+├── cli_scanner.py            # CLI mode
+├── cve_detector.py           # CVE vulnerability detection
+├── ssl_analyzer.py           # SSL/TLS certificate analysis
+├── service_enumerator.py     # Service-specific enumeration
+├── pdf_report.py             # PDF report generation
+├── scan_scheduler.py         # Scan scheduling
+├── network_visualizer.py     # Network topology visualization
+├── api_server.py             # RESTful API server
+├── historical_trending.py    # Historical data analysis
+├── raw_socket_scanner.py     # Raw socket scanning
+├── distributed_scanner.py    # Distributed scanning
+├── plugin_system.py          # Plugin architecture
+├── enhanced_features.py      # Enhanced features integration
+├── start.bat                 # Windows launcher
+├── start.sh                  # Linux/Mac launcher
 ├── requirements.txt          # Dependencies
 ├── LICENSE                   # MIT License
-├── docs/                     # Documentation
-│   ├── USER_GUIDE.md        # User manual
-│   └── screenshots/         # GUI screenshots
-└── examples/                 # Sample exports
-    ├── sample_export.csv
-    ├── sample_export.json
-    └── sample_report.html
+├── README.md                 # This file
+└── plugins/                  # Plugin directory
 ```
 
-## 🤝 Contributing
+## Requirements
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+```
+requests>=2.31.0
+reportlab>=4.0.0
+PyPDF2>=3.0.0
+schedule>=1.2.0
+pycryptodome>=3.19.0
+```
+
+## Contributing
+
+Contributions are welcome! Please:
 
 1. Fork the repository
 2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+3. Commit your changes (`git commit -m 'Add AmazingFeature'`)
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 👨‍💻 Developer
+## Developer
 
 **Developed by DGC**
 
-- Professional Network Security Tools
+Professional Network Security Tools
 - Advanced Port Scanning Technology
 - Production-Ready Security Assessment Solutions
 
-## 🙏 Acknowledgments
+## Support
 
-- Python community for excellent networking libraries
-- Security researchers for OS fingerprinting techniques
-- Open source community for inspiration and best practices
-
-## 📞 Support
-
-If you encounter any issues or have questions:
-
-1. Check the [User Guide](docs/USER_GUIDE.md)
-2. Review the [Testing Report](TESTING_REPORT.md)
-3. Open an issue on GitHub
-4. Contact the development team
+For issues or questions:
+1. Check the documentation
+2. Review existing issues on GitHub
+3. Open a new issue with details
 
 ---
 

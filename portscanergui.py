@@ -15,23 +15,66 @@ from datetime import datetime
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
+# Import enhanced features
+try:
+    from cve_detector import CVEDetector
+    CVE_AVAILABLE = True
+except ImportError:
+    CVE_AVAILABLE = False
+
+try:
+    from ssl_analyzer import SSLAnalyzer
+    SSL_AVAILABLE = True
+except ImportError:
+    SSL_AVAILABLE = False
+
+try:
+    from pdf_report import PDFReportGenerator
+    PDF_AVAILABLE = True
+except ImportError:
+    PDF_AVAILABLE = False
+
+try:
+    from scan_scheduler import ScanScheduler
+    SCHEDULER_AVAILABLE = True
+except ImportError:
+    SCHEDULER_AVAILABLE = False
+
+try:
+    from network_visualizer import NetworkVisualizer
+    VISUALIZER_AVAILABLE = True
+except ImportError:
+    VISUALIZER_AVAILABLE = False
+
+try:
+    from service_enumerator import ServiceEnumerator
+    ENUMERATOR_AVAILABLE = True
+except ImportError:
+    ENUMERATOR_AVAILABLE = False
+
 COMMON_PORTS = {
-    21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS',
-    80: 'HTTP', 110: 'POP3', 135: 'RPC', 139: 'NetBIOS', 143: 'IMAP', 
-    443: 'HTTPS', 445: 'SMB', 993: 'IMAPS', 995: 'POP3S',
-    1433: 'MSSQL', 3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL',
-    5900: 'VNC', 6379: 'Redis', 8080: 'HTTP-Alt', 8443: 'HTTPS-Alt'
+    20: 'FTP-Data', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 
+    53: 'DNS', 67: 'DHCP', 68: 'DHCP', 69: 'TFTP', 80: 'HTTP',
+    110: 'POP3', 119: 'NNTP', 123: 'NTP', 135: 'RPC', 137: 'NetBIOS-NS',
+    138: 'NetBIOS-DGM', 139: 'NetBIOS-SSN', 143: 'IMAP', 161: 'SNMP', 162: 'SNMP-Trap',
+    389: 'LDAP', 443: 'HTTPS', 445: 'SMB', 465: 'SMTPS', 514: 'Syslog',
+    587: 'SMTP-Submission', 636: 'LDAPS', 993: 'IMAPS', 995: 'POP3S',
+    1433: 'MS-SQL', 1521: 'Oracle', 1723: 'PPTP', 3306: 'MySQL', 3389: 'RDP',
+    5060: 'SIP', 5061: 'SIP-TLS', 5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis',
+    8000: 'HTTP-Alt', 8080: 'HTTP-Proxy', 8443: 'HTTPS-Alt', 8888: 'HTTP-Alt',
+    9000: 'HTTP-Alt', 9090: 'HTTP-Alt', 9200: 'Elasticsearch', 9300: 'Elasticsearch',
+    27017: 'MongoDB', 11211: 'Memcached', 50000: 'SAP', 50070: 'Hadoop'
 }
 
 SCAN_PROFILES = {
-    'Quick': {'ports': '1-1024', 'udp': False, 'banner': False, 'os': False, 'ping': True, 'timing': 'normal'},
+    'Quick': {'ports': '1-1024', 'udp': False, 'banner': True, 'os': True, 'ping': True, 'timing': 'normal'},
     'Full': {'ports': '1-65535', 'udp': False, 'banner': True, 'os': True, 'ping': True, 'timing': 'normal'},
     'Intense': {'ports': '1-1024', 'udp': True, 'banner': True, 'os': True, 'ping': True, 'timing': 'aggressive'},
-    'Stealth': {'ports': '1-1024', 'udp': False, 'banner': False, 'os': False, 'ping': False, 'timing': 'sneaky'},
-    'Web': {'ports': '80,443,8080,8443,8000,8888,9000,9090', 'udp': False, 'banner': True, 'os': False, 'ping': True, 'timing': 'normal'},
-    'Database': {'ports': '1433,3306,5432,1521,27017,6379,11211', 'udp': False, 'banner': True, 'os': False, 'ping': True, 'timing': 'normal'},
-    'Mail': {'ports': '25,110,143,993,995,587,465', 'udp': False, 'banner': True, 'os': False, 'ping': True, 'timing': 'normal'},
-    'Custom': {'ports': '', 'udp': False, 'banner': False, 'os': False, 'ping': True, 'timing': 'normal'}
+    'Stealth': {'ports': '1-1024', 'udp': False, 'banner': True, 'os': True, 'ping': False, 'timing': 'sneaky'},
+    'Web': {'ports': '80,443,8080,8443,8000,8888,9000,9090', 'udp': False, 'banner': True, 'os': True, 'ping': True, 'timing': 'normal'},
+    'Database': {'ports': '1433,3306,5432,1521,27017,6379,11211', 'udp': False, 'banner': True, 'os': True, 'ping': True, 'timing': 'normal'},
+    'Mail': {'ports': '25,110,143,993,995,587,465', 'udp': False, 'banner': True, 'os': True, 'ping': True, 'timing': 'normal'},
+    'Custom': {'ports': '', 'udp': False, 'banner': True, 'os': True, 'ping': True, 'timing': 'normal'}
 }
 
 TIMING_PROFILES = {
@@ -126,80 +169,87 @@ class ScanDatabase:
     
     def _init_database(self):
         """Initialize database tables"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        # Scans table
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS scans (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp TEXT NOT NULL,
-                target TEXT NOT NULL,
-                profile TEXT NOT NULL,
-                total_ports INTEGER NOT NULL,
-                open_ports INTEGER NOT NULL,
-                scan_duration REAL NOT NULL,
-                notes TEXT
-            )
-        ''')
-        
-        # Results table
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS results (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                scan_id INTEGER NOT NULL,
-                port INTEGER NOT NULL,
-                protocol TEXT NOT NULL,
-                service TEXT NOT NULL,
-                status TEXT NOT NULL,
-                banner TEXT,
-                os_guess TEXT,
-                FOREIGN KEY (scan_id) REFERENCES scans (id)
-            )
-        ''')
-        
-        conn.commit()
-        conn.close()
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Scans table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp TEXT NOT NULL,
+                    target TEXT NOT NULL,
+                    profile TEXT NOT NULL,
+                    total_ports INTEGER NOT NULL,
+                    open_ports INTEGER NOT NULL,
+                    scan_duration REAL NOT NULL,
+                    notes TEXT
+                )
+            ''')
+            
+            # Results table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS results (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    scan_id INTEGER NOT NULL,
+                    port INTEGER NOT NULL,
+                    protocol TEXT NOT NULL,
+                    service TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    banner TEXT,
+                    os_guess TEXT,
+                    FOREIGN KEY (scan_id) REFERENCES scans (id)
+                )
+            ''')
+            
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"Database initialization error: {e}")
     
     def save_scan(self, target, profile, results, duration, notes=""):
         """Save scan results to database"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        # Insert scan record
-        cursor.execute('''
-            INSERT INTO scans (timestamp, target, profile, total_ports, open_ports, scan_duration, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            datetime.now().isoformat(),
-            target,
-            profile,
-            len(results),
-            len([r for r in results if r['status'] in ('open', 'open|filtered')]),
-            duration,
-            notes
-        ))
-        
-        scan_id = cursor.lastrowid
-        
-        # Insert results
-        for result in results:
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Insert scan record
             cursor.execute('''
-                INSERT INTO results (scan_id, port, protocol, service, status, banner, os_guess)
+                INSERT INTO scans (timestamp, target, profile, total_ports, open_ports, scan_duration, notes)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             ''', (
-                scan_id,
-                result['port'],
-                result['proto'],
-                result['service'],
-                result['status'],
-                result.get('banner', ''),
-                result.get('os_guess', '')
+                datetime.now().isoformat(),
+                target,
+                profile,
+                len(results),
+                len([r for r in results if r['status'] in ('open', 'open|filtered')]),
+                duration,
+                notes
             ))
-        
-        conn.commit()
-        conn.close()
-        return scan_id
+            
+            scan_id = cursor.lastrowid
+            
+            # Insert results
+            for result in results:
+                cursor.execute('''
+                    INSERT INTO results (scan_id, port, protocol, service, status, banner, os_guess)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    scan_id,
+                    result['port'],
+                    result['proto'],
+                    result['service'],
+                    result['status'],
+                    result.get('banner', ''),
+                    result.get('os_guess', '')
+                ))
+            
+            conn.commit()
+            conn.close()
+            return scan_id
+        except Exception as e:
+            print(f"Database save error: {e}")
+            return None
     
     def get_scan_history(self, limit=50):
         """Get scan history"""
@@ -454,8 +504,111 @@ class PortScanner:
         
         return None
 
+    def _detect_service_from_banner(self, port, banner):
+        """Detect REAL service from banner text"""
+        if not banner:
+            return COMMON_PORTS.get(port, f'TCP-{port}')
+        
+        banner_lower = banner.lower()
+        
+        # Web Servers
+        if 'apache' in banner_lower:
+            if 'ubuntu' in banner_lower:
+                return 'Apache/Ubuntu'
+            elif 'debian' in banner_lower:
+                return 'Apache/Debian'
+            elif 'centos' in banner_lower:
+                return 'Apache/CentOS'
+            else:
+                return 'Apache HTTP Server'
+        elif 'nginx' in banner_lower:
+            return 'Nginx Web Server'
+        elif 'microsoft-iis' in banner_lower:
+            return 'Microsoft IIS'
+        elif 'lighttpd' in banner_lower:
+            return 'Lighttpd'
+        elif 'http' in banner_lower and port in [80, 8080, 8000, 8888]:
+            return 'HTTP Server'
+        
+        # SSH
+        elif 'openssh' in banner_lower:
+            # Extract version
+            if 'openssh_' in banner_lower:
+                version = banner_lower.split('openssh_')[1].split()[0]
+                return f'OpenSSH {version}'
+            return 'OpenSSH'
+        elif 'ssh-2.0' in banner_lower or 'ssh-1.99' in banner_lower:
+            return 'SSH Server'
+        
+        # FTP
+        elif 'ftp' in banner_lower:
+            if 'proftpd' in banner_lower:
+                return 'ProFTPD'
+            elif 'vsftpd' in banner_lower:
+                return 'vsftpd'
+            elif 'filezilla' in banner_lower:
+                return 'FileZilla FTP'
+            elif 'microsoft ftp' in banner_lower:
+                return 'Microsoft FTP'
+            else:
+                return 'FTP Server'
+        
+        # SMTP
+        elif 'smtp' in banner_lower or port == 25:
+            if 'postfix' in banner_lower:
+                return 'Postfix SMTP'
+            elif 'sendmail' in banner_lower:
+                return 'Sendmail'
+            elif 'exim' in banner_lower:
+                return 'Exim'
+            elif 'microsoft' in banner_lower:
+                return 'Microsoft Exchange'
+            else:
+                return 'SMTP Server'
+        
+        # Databases
+        elif 'mysql' in banner_lower:
+            return 'MySQL Database'
+        elif 'mariadb' in banner_lower:
+            return 'MariaDB Database'
+        elif 'postgresql' in banner_lower:
+            return 'PostgreSQL Database'
+        elif 'microsoft sql server' in banner_lower:
+            return 'MS SQL Server'
+        elif 'oracle' in banner_lower:
+            return 'Oracle Database'
+        elif 'mongodb' in banner_lower:
+            return 'MongoDB'
+        elif 'redis' in banner_lower:
+            return 'Redis Cache'
+        
+        # DNS
+        elif port == 53 or 'dns' in banner_lower:
+            if 'bind' in banner_lower:
+                return 'BIND DNS'
+            return 'DNS Server'
+        
+        # RDP
+        elif port == 3389:
+            return 'Microsoft RDP'
+        
+        # SMB
+        elif port == 445 or 'smb' in banner_lower:
+            return 'SMB/CIFS'
+        
+        # VNC
+        elif 'vnc' in banner_lower or 'rfb' in banner_lower:
+            return 'VNC Server'
+        
+        # Telnet
+        elif port == 23:
+            return 'Telnet'
+        
+        # Default to port-based service
+        return COMMON_PORTS.get(port, f'TCP-{port}')
+    
     def _detect_os_from_banner(self, port, banner):
-        """Detect specific OS from service banners"""
+        """Detect specific OS from service banners - ENHANCED"""
         if not banner:
             return None
             
@@ -463,95 +616,134 @@ class PortScanner:
         
         # Specific Windows versions
         if 'microsoft-iis/10.0' in banner_lower:
-            return 'Windows Server 2016/2019'
+            return 'Windows Server 2016/2019/2022'
         elif 'microsoft-iis/8.5' in banner_lower:
             return 'Windows Server 2012 R2'
         elif 'microsoft-iis/8.0' in banner_lower:
             return 'Windows Server 2012'
+        elif 'microsoft-iis/7.5' in banner_lower:
+            return 'Windows Server 2008 R2'
         elif 'microsoft-iis' in banner_lower:
             return 'Windows Server (IIS)'
         elif 'microsoft-httpapi/2.0' in banner_lower:
-            return 'Windows 10/Server 2016+'
+            return 'Windows 10/11 or Server 2016+'
         elif 'windows' in banner_lower and 'server' in banner_lower:
             return 'Windows Server'
         elif 'microsoft' in banner_lower or 'windows' in banner_lower:
-            return 'Windows System'
+            return 'Windows'
         
-        # Specific Linux distributions
+        # Specific Linux distributions from SSH
         elif 'ubuntu' in banner_lower:
             # Try to extract version
-            if 'ubuntu/20.04' in banner_lower or '20.04' in banner_lower:
-                return 'Ubuntu 20.04 LTS'
-            elif 'ubuntu/18.04' in banner_lower or '18.04' in banner_lower:
-                return 'Ubuntu 18.04 LTS'
-            elif 'ubuntu/22.04' in banner_lower or '22.04' in banner_lower:
-                return 'Ubuntu 22.04 LTS'
+            if '22.04' in banner_lower or 'jammy' in banner_lower:
+                return 'Ubuntu 22.04 LTS (Jammy)'
+            elif '20.04' in banner_lower or 'focal' in banner_lower:
+                return 'Ubuntu 20.04 LTS (Focal)'
+            elif '18.04' in banner_lower or 'bionic' in banner_lower:
+                return 'Ubuntu 18.04 LTS (Bionic)'
             else:
                 return 'Ubuntu Linux'
         elif 'debian' in banner_lower:
-            if 'debian/11' in banner_lower:
+            if 'debian-11' in banner_lower or 'bullseye' in banner_lower:
                 return 'Debian 11 (Bullseye)'
-            elif 'debian/10' in banner_lower:
+            elif 'debian-10' in banner_lower or 'buster' in banner_lower:
                 return 'Debian 10 (Buster)'
+            elif 'debian-12' in banner_lower or 'bookworm' in banner_lower:
+                return 'Debian 12 (Bookworm)'
             else:
                 return 'Debian Linux'
         elif 'centos' in banner_lower:
-            return 'CentOS Linux'
-        elif 'red hat' in banner_lower or 'redhat' in banner_lower:
+            if 'centos-8' in banner_lower or 'el8' in banner_lower:
+                return 'CentOS 8'
+            elif 'centos-7' in banner_lower or 'el7' in banner_lower:
+                return 'CentOS 7'
+            else:
+                return 'CentOS Linux'
+        elif 'red hat' in banner_lower or 'redhat' in banner_lower or 'rhel' in banner_lower:
             return 'Red Hat Enterprise Linux'
+        elif 'fedora' in banner_lower:
+            return 'Fedora Linux'
         elif 'openssh' in banner_lower:
             if 'ubuntu' in banner_lower:
-                return 'Ubuntu Linux (SSH)'
+                return 'Ubuntu Linux'
+            elif 'debian' in banner_lower:
+                return 'Debian Linux'
             else:
-                return 'Linux System (SSH)'
-        elif 'apache' in banner_lower and 'ubuntu' in banner_lower:
-            return 'Ubuntu Linux (Apache)'
-        elif 'nginx' in banner_lower and 'ubuntu' in banner_lower:
-            return 'Ubuntu Linux (Nginx)'
+                return 'Linux/Unix'
+        elif 'apache' in banner_lower:
+            if 'ubuntu' in banner_lower:
+                return 'Ubuntu Linux'
+            elif 'debian' in banner_lower:
+                return 'Debian Linux'
+            elif 'centos' in banner_lower:
+                return 'CentOS Linux'
+            else:
+                return 'Linux'
+        elif 'nginx' in banner_lower:
+            if 'ubuntu' in banner_lower:
+                return 'Ubuntu Linux'
+            else:
+                return 'Linux'
         elif 'linux' in banner_lower:
-            return 'Linux System'
+            return 'Linux'
+        elif 'unix' in banner_lower:
+            return 'Unix'
         
         # Network devices
         elif 'cisco' in banner_lower:
-            return 'Cisco Network Device'
-        elif 'juniper' in banner_lower:
-            return 'Juniper Network Device'
-        elif 'fortinet' in banner_lower:
-            return 'FortiGate Firewall'
+            return 'Cisco IOS'
+        elif 'juniper' in banner_lower or 'junos' in banner_lower:
+            return 'Juniper JunOS'
+        elif 'fortinet' in banner_lower or 'fortigate' in banner_lower:
+            return 'FortiGate OS'
         elif 'palo alto' in banner_lower:
-            return 'Palo Alto Firewall'
+            return 'Palo Alto PAN-OS'
         
         # Database systems with OS hints
         elif 'mysql' in banner_lower:
             if 'ubuntu' in banner_lower:
-                return 'Ubuntu Linux (MySQL)'
+                return 'Ubuntu Linux'
+            elif 'debian' in banner_lower:
+                return 'Debian Linux'
             else:
-                return 'Database Server (MySQL)'
+                return 'Linux'
         elif 'postgresql' in banner_lower:
-            return 'Database Server (PostgreSQL)'
+            return 'Linux'
         elif 'microsoft sql server' in banner_lower:
-            return 'Windows Server (SQL Server)'
+            return 'Windows Server'
         
         return None
 
     def _get_tcp_probe(self, port):
-        """Get appropriate TCP probe for specific ports"""
+        """Get appropriate TCP probe for specific ports - IMPROVED for better banner grabbing"""
+        try:
+            target_bytes = self.target.encode() if isinstance(self.target, str) else b'localhost'
+        except:
+            target_bytes = b'localhost'
+        
         probes = {
-            21: b'HELP\r\n',  # FTP
-            22: b'SSH-2.0-Scanner\r\n',  # SSH
-            25: b'HELO scanner\r\n',  # SMTP
+            21: b'USER anonymous\r\n',  # FTP - better probe
+            22: b'',  # SSH - just connect, server sends banner first
+            23: b'\r\n',  # Telnet
+            25: b'EHLO scanner.local\r\n',  # SMTP - better probe
             53: b'\x00\x1e\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x03www\x07example\x03com\x00\x00\x01\x00\x01',  # DNS
-            80: b'GET / HTTP/1.1\r\nHost: target\r\nUser-Agent: Scanner\r\n\r\n',  # HTTP
+            80: b'GET / HTTP/1.1\r\nHost: ' + target_bytes + b'\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n',  # HTTP
             110: b'USER test\r\n',  # POP3
             143: b'A001 CAPABILITY\r\n',  # IMAP
-            443: b'GET / HTTP/1.1\r\nHost: target\r\n\r\n',  # HTTPS
+            443: b'GET / HTTP/1.1\r\nHost: ' + target_bytes + b'\r\nConnection: close\r\n\r\n',  # HTTPS
+            587: b'EHLO scanner.local\r\n',  # SMTP Submission
             993: b'A001 CAPABILITY\r\n',  # IMAPS
             995: b'USER test\r\n',  # POP3S
-            3306: b'\x00\x00\x00\x01',  # MySQL
+            3306: b'',  # MySQL - server sends banner first
             3389: b'\x03\x00\x00\x13\x0e\xe0\x00\x00\x00\x00\x00\x01\x00\x08\x00\x03\x00\x00\x00',  # RDP
-            5432: b'\x00\x00\x00\x08\x04\xd2\x16/',  # PostgreSQL
+            5432: b'',  # PostgreSQL - server sends banner first
+            5900: b'RFB 003.008\n',  # VNC
+            6379: b'INFO\r\n',  # Redis
+            8080: b'GET / HTTP/1.1\r\nHost: ' + target_bytes + b'\r\nConnection: close\r\n\r\n',  # HTTP-Alt
+            8443: b'GET / HTTP/1.1\r\nHost: ' + target_bytes + b'\r\nConnection: close\r\n\r\n',  # HTTPS-Alt
+            27017: b'',  # MongoDB - server sends banner first
         }
-        return probes.get(port, b'\r\n\r\n')
+        return probes.get(port, b'')
     
     def _get_udp_probe(self, port):
         """Get appropriate UDP probe for specific ports"""
@@ -565,17 +757,17 @@ class PortScanner:
         return probes.get(port, b'\x00\x00\x00\x00')
 
     def _scan(self, port):
-        """Scan a single port with improved reliability"""
+        """Scan a single port with improved reliability and REAL service detection"""
         if self._stop.is_set():
             return
             
         result = {
             'port': port,
             'proto': 'UDP' if self.udp_mode else 'TCP',
-            'service': COMMON_PORTS.get(port, 'Unknown'),
+            'service': 'Unknown',
             'status': 'closed',
-            'banner': None,
-            'os_guess': self.os_guess if self.os_guess else None
+            'banner': '',
+            'os_guess': self.os_guess if self.os_guess else ''
         }
         
         try:
@@ -593,11 +785,14 @@ class PortScanner:
                     try:
                         data, addr = sock.recvfrom(4096)
                         result['status'] = 'open'
-                        if self.banner_grab and data:
-                            result['banner'] = data.decode('utf-8', errors='ignore')[:100]
+                        result['service'] = COMMON_PORTS.get(port, f'UDP-{port}')
+                        if data:
+                            banner_text = data.decode('utf-8', errors='ignore')[:100].strip()
+                            result['banner'] = banner_text if banner_text else 'UDP Service Responded'
                     except socket.timeout:
                         # No response - could be open|filtered
                         result['status'] = 'open|filtered'
+                        result['service'] = COMMON_PORTS.get(port, f'UDP-{port}')
                     except ConnectionResetError:
                         # ICMP port unreachable - port is closed
                         result['status'] = 'closed'
@@ -608,77 +803,106 @@ class PortScanner:
                     sock.close()
                     
             else:
-                # TCP scanning - multiple connection attempts for reliability
-                for attempt in range(2):  # Try twice for reliability
-                    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                    sock.settimeout(self.timeout)
+                # TCP scanning - ALWAYS grab banner for accurate service detection
+                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                sock.settimeout(self.timeout)
+                
+                try:
+                    # Attempt connection
+                    connect_result = sock.connect_ex((self.target, port))
                     
-                    try:
-                        # Attempt connection
-                        connect_result = sock.connect_ex((self.target, port))
+                    if connect_result == 0:
+                        result['status'] = 'open'
                         
-                        if connect_result == 0:
-                            result['status'] = 'open'
+                        # Get service name from port
+                        result['service'] = COMMON_PORTS.get(port, f'TCP-{port}')
+                        
+                        # ALWAYS try to grab banner for open ports
+                        try:
+                            # Send appropriate probe based on port
+                            probe = self._get_tcp_probe(port)
+                            sock.send(probe)
                             
-                            # Banner grabbing for open ports
-                            if self.banner_grab:
-                                try:
-                                    # Send appropriate probe based on port
-                                    probe = self._get_tcp_probe(port)
-                                    sock.send(probe)
+                            # Receive banner with timeout
+                            sock.settimeout(2.0)
+                            banner_data = sock.recv(4096)
+                            
+                            if banner_data:
+                                banner_text = banner_data.decode('utf-8', errors='ignore').strip()
+                                
+                                # Clean up banner text
+                                banner_text = banner_text.replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' ')
+                                banner_text = ' '.join(banner_text.split())  # Remove extra spaces
+                                
+                                if banner_text:
+                                    result['banner'] = banner_text[:200]  # Increased length
                                     
-                                    # Receive banner with timeout
-                                    sock.settimeout(2.0)
-                                    banner_data = sock.recv(1024)
-                                    if banner_data:
-                                        banner_text = banner_data.decode('utf-8', errors='ignore').strip()[:100]
-                                        result['banner'] = banner_text
-                                        
-                                        # Try to detect OS from banner
-                                        if self.os_detect:
-                                            os_from_banner = self._detect_os_from_banner(port, banner_text)
-                                            if os_from_banner:
-                                                result['os_guess'] = os_from_banner
-                                                self.os_guess = os_from_banner  # Update global OS guess
-                                except:
-                                    pass
+                                    # Detect REAL service from banner
+                                    detected_service = self._detect_service_from_banner(port, banner_text)
+                                    if detected_service:
+                                        result['service'] = detected_service
+                                    
+                                    # Try to detect OS from banner
+                                    if self.os_detect:
+                                        os_from_banner = self._detect_os_from_banner(port, banner_text)
+                                        if os_from_banner:
+                                            result['os_guess'] = os_from_banner
+                                            self.os_guess = os_from_banner
+                                else:
+                                    result['banner'] = f'{result["service"]} Service'
+                            else:
+                                # No banner but port is open
+                                result['banner'] = f'{result["service"]} (No Banner)'
+                                
+                        except socket.timeout:
+                            # Timeout on banner grab but port is open
+                            result['banner'] = f'{result["service"]} (Timeout)'
+                        except Exception as e:
+                            # Error on banner grab but port is open
+                            result['banner'] = f'{result["service"]} (No Response)'
+                        
+                        # If no banner but OS detection enabled, try port-based detection
+                        if self.os_detect and not result['os_guess']:
+                            port_os = self._detect_os_from_port(port)
+                            if port_os:
+                                result['os_guess'] = port_os
+                                self.os_guess = port_os
                             
-                            # If no banner but OS detection enabled, try port-based detection
-                            elif self.os_detect and not result['os_guess']:
-                                port_os = self._detect_os_from_port(port)
-                                if port_os:
-                                    result['os_guess'] = port_os
-                                    self.os_guess = port_os
-                            break  # Success, no need for second attempt
-                            
-                        elif connect_result in [10061, 111]:  # Connection refused
-                            result['status'] = 'closed'
-                            break
-                        elif connect_result in [10060, 110]:  # Timeout
-                            result['status'] = 'filtered'
-                            if attempt == 0:  # Try once more
-                                continue
-                            break
-                        else:
-                            result['status'] = 'filtered'
-                            break
-                            
-                    except socket.timeout:
+                    elif connect_result in [10061, 111]:  # Connection refused
+                        result['status'] = 'closed'
+                    elif connect_result in [10060, 110]:  # Timeout
                         result['status'] = 'filtered'
-                        if attempt == 0:
-                            continue
-                        break
-                    except Exception:
-                        result['status'] = 'filtered'
-                        break
-                    finally:
+                    else:
+                        result['status'] = 'closed'
+                        
+                except socket.timeout:
+                    result['status'] = 'filtered'
+                except Exception:
+                    result['status'] = 'closed'
+                finally:
+                    try:
                         sock.close()
+                    except:
+                        pass
             
-            # Only report open or open|filtered ports
+                        # Only report open or open|filtered ports
             if result['status'] in ('open', 'open|filtered'):
                 # Ensure OS guess is properly set
                 if not result['os_guess'] and self.os_guess:
                     result['os_guess'] = self.os_guess
+                
+                # Run advanced analysis if enabled (will be set by GUI)
+                if hasattr(self, 'run_cve_detection') and self.run_cve_detection:
+                    result['cve_vulns'] = self._run_cve_analysis(port, result.get('service', ''), result.get('banner', ''))
+                    result['cve_count'] = len(result.get('cve_vulns', []))
+                
+                if hasattr(self, 'run_ssl_analysis') and self.run_ssl_analysis and port in [443, 8443, 993, 995, 465, 636]:
+                    result['ssl_info'] = self._run_ssl_analysis(self.target, port)
+                    result['ssl_grade'] = result.get('ssl_info', {}).get('grade', '')
+                
+                if hasattr(self, 'run_service_enum') and self.run_service_enum:
+                    result['enum_data'] = self._run_service_enumeration(self.target, port, result.get('service', ''))
+                    result['enum_findings'] = len(result.get('enum_data', {}).get('findings', []))
                     
                 with self._lock:
                     self.open_ports.append(result)
@@ -748,7 +972,7 @@ class PortScanner:
     
     def _monitor_threads(self, threads):
         """Monitor thread completion and handle cleanup"""
-        max_wait_time = 30  # Maximum wait time in seconds
+        max_wait_time = 60  # Increased to 60 seconds
         start_wait = time.time()
         
         while threads and not self._stop.is_set():
@@ -762,18 +986,21 @@ class PortScanner:
             
             # Check for timeout
             if time.time() - start_wait > max_wait_time:
-                self.q.put(('info', 'Scan timeout - completing with current results', None))
                 break
             
             time.sleep(0.1)
         
-        # Force completion of remaining threads
+        # Wait for remaining threads with timeout
         for thread in threads:
             if thread.is_alive():
-                thread.join(timeout=2.0)
+                try:
+                    thread.join(timeout=1.0)
+                except:
+                    pass
         
         # Ensure scan completion is signaled
-        self.q.put(('done', None, None))
+        if not self._stop.is_set():
+            self.q.put(('done', None, None))
     
     def _scan_worker(self, port, sem):
         """Worker thread for scanning a single port"""
@@ -781,6 +1008,36 @@ class PortScanner:
             self._scan(port)
         finally:
             sem.release()
+    
+    def _run_cve_analysis(self, port, service, banner):
+        """Run CVE vulnerability detection"""
+        try:
+            from cve_detector import CVEDetector
+            detector = CVEDetector()
+            vulns = detector.detect_vulnerabilities(service, banner, port)
+            return vulns
+        except Exception as e:
+            return []
+    
+    def _run_ssl_analysis(self, hostname, port):
+        """Run SSL/TLS certificate analysis"""
+        try:
+            from ssl_analyzer import SSLAnalyzer
+            analyzer = SSLAnalyzer()
+            result = analyzer.analyze_certificate(hostname, port)
+            return result
+        except Exception as e:
+            return {}
+    
+    def _run_service_enumeration(self, ip, port, service):
+        """Run service-specific enumeration"""
+        try:
+            from service_enumerator import ServiceEnumerator
+            enumerator = ServiceEnumerator()
+            result = enumerator.enumerate_service(ip, port, service)
+            return result
+        except Exception as e:
+            return {}
 
 
 # ─────────────────────────────────────────────
@@ -918,39 +1175,80 @@ class Theme:
 class ScannerGUI(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('NETWORK PORT SCANNER-DGC')
-        self.geometry('960x740')
-        self.minsize(820, 620)
-        self.resizable(True, True)
+        try:
+            self.title('NETWORK PORT SCANNER-DGC')
+            self.geometry('1200x800')
+            self.minsize(1100, 700)
+            self.resizable(True, True)
 
-        self.scanner        = None
-        self.scanner_thread = None
-        self.start_time     = None
-        self._scan_done     = False
-        self._poll_ms       = 40
-        self.history        = []  # Phase 3: scan history
-        self.current_tree   = None  # current scan treeview
-        self.database       = ScanDatabase()  # Database for scan history
-        self.scan_queue     = []  # Queue for multiple scans
-        self.current_targets = []  # Current target list
+            self.scanner        = None
+            self.scanner_thread = None
+            self.start_time     = None
+            self._scan_done     = False
+            self._poll_ms       = 100
+            self.history        = []
+            self.current_tree   = None
+            self.scan_queue     = []
+            self.current_targets = []
+            self.os_guess       = None
+            
+            # Initialize database with error handling
+            try:
+                self.database = ScanDatabase()
+            except Exception as e:
+                print(f"Database init warning: {e}")
+                self.database = None
 
-        self.theme     = Theme(self)
-        self._mode_var = tk.StringVar(value='light')
+            self.theme     = Theme(self)
+            self._mode_var = tk.StringVar(value='light')
 
-        self.var_target  = tk.StringVar()
-        self.var_ports   = tk.StringVar(value='1-1024')
-        self.var_profile = tk.StringVar(value='Quick')
-        self.var_timing  = tk.StringVar(value='normal')
-        self.var_udp     = tk.BooleanVar(value=False)
-        self.var_banner  = tk.BooleanVar(value=False)
-        self.var_os      = tk.BooleanVar(value=False)
-        self.var_ping    = tk.BooleanVar(value=True)
-        self.var_stealth = tk.BooleanVar(value=False)
-        self.var_status  = tk.StringVar(value='Ready')
-        self.var_elapsed = tk.StringVar(value='00:00')
+            self.var_target  = tk.StringVar()
+            self.var_ports   = tk.StringVar(value='1-1024')
+            self.var_profile = tk.StringVar(value='Quick')
+            self.var_timing  = tk.StringVar(value='normal')
+            self.var_udp     = tk.BooleanVar(value=False)
+            self.var_banner  = tk.BooleanVar(value=True)
+            self.var_os      = tk.BooleanVar(value=True)
+            self.var_ping    = tk.BooleanVar(value=True)
+            self.var_stealth = tk.BooleanVar(value=False)
+            self.var_cve = tk.BooleanVar(value=False)
+            self.var_ssl = tk.BooleanVar(value=False)
+            self.var_enum = tk.BooleanVar(value=False)
+            self.var_status  = tk.StringVar(value='Ready')
+            self.var_elapsed = tk.StringVar(value='00:00')
+            
+            # Initialize enhanced features with error handling
+            try:
+                self.cve_detector = CVEDetector() if CVE_AVAILABLE else None
+            except:
+                self.cve_detector = None
+            try:
+                self.ssl_analyzer = SSLAnalyzer() if SSL_AVAILABLE else None
+            except:
+                self.ssl_analyzer = None
+            try:
+                self.service_enum = ServiceEnumerator() if ENUMERATOR_AVAILABLE else None
+            except:
+                self.service_enum = None
+            try:
+                self.scheduler = ScanScheduler() if SCHEDULER_AVAILABLE else None
+            except:
+                self.scheduler = None
+            try:
+                self.visualizer = NetworkVisualizer() if VISUALIZER_AVAILABLE else None
+            except:
+                self.visualizer = None
 
-        self._build()
-        self._theme('light')
+            self._build()
+            self._theme('light')
+            
+            # Bind close event
+            self.protocol("WM_DELETE_WINDOW", self._on_close)
+        except Exception as e:
+            print(f"GUI initialization error: {e}")
+            import traceback
+            traceback.print_exc()
+            raise
 
     # ── theme ──────────────────────────────────────────────────
     def _theme(self, mode):
@@ -1027,6 +1325,7 @@ class ScannerGUI(tk.Tk):
         self._build_header()
         self._build_target_row()
         self._build_options_row()
+        self._build_advanced_features()
         self._build_action_bar()
         self._build_status_bar()
         self._build_results()
@@ -1090,7 +1389,7 @@ class ScannerGUI(tk.Tk):
 
     # ── options row ────────────────────────────────────────────
     def _build_options_row(self):
-        frm = ttk.LabelFrame(self._root_frm, text='  ⚙️  Scan Options  ',
+        frm = ttk.LabelFrame(self._root_frm, text='  ⚙️  Basic Scan Options  ',
                              style='Card.TLabelframe')
         frm.pack(fill='x', pady=(0, 6))
 
@@ -1110,75 +1409,144 @@ class ScannerGUI(tk.Tk):
                 row=0, column=i, padx=(0, 20), sticky='w')
 
         ttk.Label(inner,
-                  text='All advanced scanning features active  •  Profiles auto-configure options',
+                  text='Basic scanning options  •  Enable advanced features below',
                   style='Dim.TLabel').grid(row=1, column=0, columnspan=5,
+                                           sticky='w', pady=(6, 0))
+    
+    # ── advanced features row ──────────────────────────────────
+    def _build_advanced_features(self):
+        frm = ttk.LabelFrame(self._root_frm, text='  🔥  Advanced Security Features  ',
+                             style='Card.TLabelframe')
+        frm.pack(fill='x', pady=(0, 6))
+
+        inner = ttk.Frame(frm, style='Card.TFrame')
+        inner.pack(fill='x', padx=14, pady=8)
+
+        # Row 1: High-priority features
+        checks = [
+            ('🔍  CVE Detection', self.var_cve, CVE_AVAILABLE),
+            ('🔒  SSL/TLS Analysis', self.var_ssl, SSL_AVAILABLE),
+            ('🔎  Service Enumeration', self.var_enum, ENUMERATOR_AVAILABLE),
+        ]
+        for i, (label, var, available) in enumerate(checks):
+            state = 'normal' if available else 'disabled'
+            cb = ttk.Checkbutton(inner, text=label, variable=var,
+                                style='E.TCheckbutton', state=state)
+            cb.grid(row=0, column=i, padx=(0, 20), sticky='w')
+            if not available:
+                var.set(False)
+
+        ttk.Label(inner,
+                  text='🔥 Find vulnerabilities, analyze certificates, enumerate services',
+                  style='Dim.TLabel').grid(row=1, column=0, columnspan=3,
                                            sticky='w', pady=(6, 0))
 
     # ── action bar ─────────────────────────────────────────────
     def _build_action_bar(self):
+        # Main action bar
         frm = ttk.Frame(self._root_frm, style='BG.TFrame')
-        frm.pack(fill='x', pady=(0, 8))
+        frm.pack(fill='x', pady=(0, 4))
 
-        # tk.Button used for all — ttk ignores bg/fg on Windows native theme
+        # Left side - Control buttons
+        left_frame = ttk.Frame(frm, style='BG.TFrame')
+        left_frame.pack(side='left')
+        
         self.btn_start = tk.Button(
-            frm, text='▶   START SCAN',
+            left_frame, text='▶ START SCAN',
             command=self._start,
             bg=Theme.RED, fg='#ffffff',
             activebackground=Theme.RED_DARK, activeforeground='#ffffff',
             disabledforeground='#ffcdd2',
-            font=('Segoe UI', 11, 'bold'),
-            relief='flat', bd=0, padx=22, pady=9, cursor='hand2')
-        self.btn_start.pack(side='left', padx=(0, 10))
+            font=('Segoe UI', 10, 'bold'),
+            relief='flat', bd=0, padx=18, pady=8, cursor='hand2')
+        self.btn_start.pack(side='left', padx=(0, 6))
 
         self.btn_stop = tk.Button(
-            frm, text='⏹  Stop',
+            left_frame, text='⏹ Stop',
             command=self._stop,
             bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
             activebackground=Theme.RED, activeforeground='#ffffff',
-            disabledforeground='#e0a0a0',
-            font=('Segoe UI', 10, 'bold'),
-            relief='flat', bd=0, padx=16, pady=8, cursor='hand2',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=14, pady=8, cursor='hand2',
             state='disabled')
-        self.btn_stop.pack(side='left', padx=(0, 8))
+        self.btn_stop.pack(side='left', padx=(0, 6))
 
         self.btn_clear = tk.Button(
-            frm, text='🗑  Clear',
+            left_frame, text='🗑 Clear',
             command=self._clear,
             bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
             activebackground=Theme.RED, activeforeground='#ffffff',
-            font=('Segoe UI', 10, 'bold'),
-            relief='flat', bd=0, padx=16, pady=8, cursor='hand2')
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=14, pady=8, cursor='hand2')
         self.btn_clear.pack(side='left')
+        
+        # Export buttons row
+        export_frm = ttk.Frame(self._root_frm, style='BG.TFrame')
+        export_frm.pack(fill='x', pady=(0, 8))
+        
+        ttk.Label(export_frm, text='Export:', style='BG.TLabel', font=('Segoe UI', 9, 'bold')).pack(side='left', padx=(0, 10))
 
         self.btn_export_csv = tk.Button(
-            frm, text='📊  CSV',
+            export_frm, text='📊 CSV',
             command=self._export_csv,
             bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
             activebackground=Theme.RED, activeforeground='#ffffff',
-            font=('Segoe UI', 10, 'bold'),
-            relief='flat', bd=0, padx=16, pady=8, cursor='hand2',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=12, pady=6, cursor='hand2',
             state='disabled')
-        self.btn_export_csv.pack(side='right', padx=(8, 0))
+        self.btn_export_csv.pack(side='left', padx=(0, 6))
 
         self.btn_export_json = tk.Button(
-            frm, text='💾  JSON',
+            export_frm, text='💾 JSON',
             command=self._export_json,
             bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
             activebackground=Theme.RED, activeforeground='#ffffff',
-            font=('Segoe UI', 10, 'bold'),
-            relief='flat', bd=0, padx=16, pady=8, cursor='hand2',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=12, pady=6, cursor='hand2',
             state='disabled')
-        self.btn_export_json.pack(side='right', padx=(8, 0))
+        self.btn_export_json.pack(side='left', padx=(0, 6))
         
         self.btn_export_html = tk.Button(
-            frm, text='🌐  HTML',
+            export_frm, text='🌐 HTML',
             command=self._export_html,
             bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
             activebackground=Theme.RED, activeforeground='#ffffff',
-            font=('Segoe UI', 10, 'bold'),
-            relief='flat', bd=0, padx=16, pady=8, cursor='hand2',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=12, pady=6, cursor='hand2',
             state='disabled')
-        self.btn_export_html.pack(side='right')
+        self.btn_export_html.pack(side='left', padx=(0, 6))
+        
+        self.btn_export_pdf = tk.Button(
+            export_frm, text='📄 PDF',
+            command=self._export_pdf,
+            bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
+            activebackground=Theme.RED, activeforeground='#ffffff',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=12, pady=6, cursor='hand2',
+            state='disabled')
+        self.btn_export_pdf.pack(side='left', padx=(0, 6))
+        
+        ttk.Label(export_frm, text='  |  Tools:', style='BG.TLabel', font=('Segoe UI', 9, 'bold')).pack(side='left', padx=(10, 10))
+        
+        self.btn_schedule = tk.Button(
+            export_frm, text='⏰ Schedule',
+            command=self._schedule_scan,
+            bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
+            activebackground=Theme.RED, activeforeground='#ffffff',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=12, pady=6, cursor='hand2',
+            state='normal' if SCHEDULER_AVAILABLE else 'disabled')
+        self.btn_schedule.pack(side='left', padx=(0, 6))
+        
+        self.btn_visualize = tk.Button(
+            export_frm, text='🌐 Visualize',
+            command=self._visualize_network,
+            bg=Theme.BLUSH_DARK, fg=Theme.RED_DEEP,
+            activebackground=Theme.RED, activeforeground='#ffffff',
+            font=('Segoe UI', 9, 'bold'),
+            relief='flat', bd=0, padx=12, pady=6, cursor='hand2',
+            state='disabled')
+        self.btn_visualize.pack(side='left')
 
     # ── status bar ─────────────────────────────────────────────
     def _build_status_bar(self):
@@ -1242,8 +1610,8 @@ class ScannerGUI(tk.Tk):
 
         tree.pack(fill='both', expand=True, side='left')
         
-        # Make URLs clickable
-        tree.bind('<Double-1>', lambda event: self._on_url_click(event, tree))
+        # Make URLs clickable and show details on double-click
+        tree.bind('<Double-1>', lambda event: self._on_result_double_click(event, tree))
         tree.bind('<Button-1>', lambda event: self._on_tree_click(event, tree))
 
         # Scrollbar
@@ -1287,58 +1655,68 @@ class ScannerGUI(tk.Tk):
             except Exception as e:
                 messagebox.showerror('Import Error', str(e))
     def _generate_url(self, ip, port, service):
-        """Generate accessible URL for open ports"""
+        """Generate accessible URL for open ports - FIXED"""
         service_lower = service.lower()
         
-        # HTTP services
-        if port == 80 or 'http' in service_lower:
-            return f'http://{ip}:{port}'
-        elif port == 443 or 'https' in service_lower or 'ssl' in service_lower:
-            return f'https://{ip}:{port}'
-        elif port == 8080 or port == 8000 or port == 8888:
-            return f'http://{ip}:{port}'
+        # HTTP services - ALWAYS use http:// or https://
+        if port == 80 or 'http' in service_lower and 'https' not in service_lower:
+            return f'http://{ip}'
+        elif port == 443 or 'https' in service_lower or 'ssl' in service_lower or 'tls' in service_lower:
+            return f'https://{ip}'
+        elif port == 8080:
+            return f'http://{ip}:8080'
+        elif port == 8000:
+            return f'http://{ip}:8000'
+        elif port == 8888:
+            return f'http://{ip}:8888'
         elif port == 8443:
-            return f'https://{ip}:{port}'
+            return f'https://{ip}:8443'
+        elif port == 9000:
+            return f'http://{ip}:9000'
+        elif port == 9090:
+            return f'http://{ip}:9090'
         
         # FTP services
         elif port == 21 or 'ftp' in service_lower:
-            return f'ftp://{ip}:{port}'
+            return f'ftp://{ip}'
         
         # SSH services
         elif port == 22 or 'ssh' in service_lower:
-            return f'ssh://{ip}:{port}'
+            return f'ssh://{ip}'
         
         # Telnet services
         elif port == 23 or 'telnet' in service_lower:
-            return f'telnet://{ip}:{port}'
+            return f'telnet://{ip}'
         
         # SMTP services
-        elif port == 25 or port == 587 or 'smtp' in service_lower:
-            return f'smtp://{ip}:{port}'
+        elif port == 25 or 'smtp' in service_lower:
+            return f'smtp://{ip}'
+        elif port == 587:
+            return f'smtp://{ip}:587'
         
         # RDP services
         elif port == 3389 or 'rdp' in service_lower:
-            return f'rdp://{ip}:{port}'
+            return f'rdp://{ip}'
         
         # VNC services
         elif port == 5900 or 'vnc' in service_lower:
-            return f'vnc://{ip}:{port}'
+            return f'vnc://{ip}'
         
         # Database services
         elif port == 3306 or 'mysql' in service_lower:
-            return f'mysql://{ip}:{port}'
+            return f'mysql://{ip}:3306'
         elif port == 5432 or 'postgresql' in service_lower:
-            return f'postgresql://{ip}:{port}'
-        elif port == 1433 or 'mssql' in service_lower:
-            return f'mssql://{ip}:{port}'
+            return f'postgresql://{ip}:5432'
+        elif port == 1433 or 'mssql' in service_lower or 'sql server' in service_lower:
+            return f'mssql://{ip}:1433'
         elif port == 27017 or 'mongodb' in service_lower:
-            return f'mongodb://{ip}:{port}'
+            return f'mongodb://{ip}:27017'
         elif port == 6379 or 'redis' in service_lower:
-            return f'redis://{ip}:{port}'
+            return f'redis://{ip}:6379'
         
         # Generic TCP connection
         else:
-            return f'tcp://{ip}:{port}'
+            return f'http://{ip}:{port}'
 
     def _get_resolved_ip(self):
         """Get the resolved IP address for the current target"""
@@ -1373,7 +1751,7 @@ class ScannerGUI(tk.Tk):
         try:
             region = tree.identify_region(event.x, event.y)
             if region == 'cell':
-                column = tree.identify_column(event.x, event.y)
+                column = tree.identify_column(event.x)
                 if column == '#3':  # URL column
                     item = tree.identify_row(event.y)
                     if item:
@@ -1381,12 +1759,168 @@ class ScannerGUI(tk.Tk):
                         if len(values) >= 3:
                             url = values[2]
                             if url:
-                                # Change cursor to hand when over URL
                                 tree.configure(cursor='hand2')
                                 return
             tree.configure(cursor='')
         except (IndexError, tk.TclError):
             tree.configure(cursor='')
+    
+    def _on_result_double_click(self, event, tree):
+        """Handle double-click to show detailed analysis"""
+        try:
+            item = tree.selection()[0]
+            values = tree.item(item, 'values')
+            if len(values) < 1:
+                return
+            
+            port = int(values[0])
+            
+            # Find the result data
+            result_data = None
+            if self.scanner and self.scanner.open_ports:
+                for result in self.scanner.open_ports:
+                    if result['port'] == port:
+                        result_data = result
+                        break
+            
+            if not result_data:
+                return
+            
+            # Check if URL column was clicked
+            column = tree.identify_column(event.x)
+            if column == '#3':  # URL column
+                url = values[2]
+                if url and url.startswith(('http://', 'https://', 'ftp://', 'ssh://')):
+                    import webbrowser
+                    webbrowser.open(url)
+                    return
+            
+            # Show detailed analysis dialog
+            self._show_analysis_dialog(result_data)
+            
+        except (IndexError, tk.TclError, ValueError):
+            pass
+    
+    def _show_analysis_dialog(self, result):
+        """Show detailed analysis dialog for a port"""
+        dialog = tk.Toplevel(self)
+        dialog.title(f"Port {result['port']} - Detailed Analysis")
+        dialog.geometry('700x600')
+        dialog.resizable(True, True)
+        
+        # Create notebook for tabs
+        notebook = ttk.Notebook(dialog)
+        notebook.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        # Basic Info Tab
+        basic_frame = ttk.Frame(notebook)
+        notebook.add(basic_frame, text='Basic Info')
+        
+        basic_text = tk.Text(basic_frame, wrap='word', font=('Consolas', 10))
+        basic_text.pack(fill='both', expand=True, padx=5, pady=5)
+        
+        basic_info = f"""Port: {result['port']}
+Protocol: {result['proto']}
+Service: {result['service']}
+Status: {result['status']}
+Banner: {result.get('banner', 'N/A')}
+OS Guess: {result.get('os_guess', 'Unknown')}
+"""
+        basic_text.insert('1.0', basic_info)
+        basic_text.config(state='disabled')
+        
+        # CVE Tab
+        if result.get('cve_vulns'):
+            cve_frame = ttk.Frame(notebook)
+            notebook.add(cve_frame, text=f'CVE ({len(result["cve_vulns"])})')
+            
+            cve_text = tk.Text(cve_frame, wrap='word', font=('Consolas', 9))
+            cve_text.pack(fill='both', expand=True, padx=5, pady=5)
+            
+            cve_info = "CVE VULNERABILITIES DETECTED\n" + "="*50 + "\n\n"
+            for vuln in result['cve_vulns']:
+                cve_info += f"CVE: {vuln.get('cve', 'N/A')}\n"
+                cve_info += f"Severity: {vuln.get('severity', 'UNKNOWN')}\n"
+                cve_info += f"CVSS Score: {vuln.get('score', 0.0)}\n"
+                cve_info += f"Description: {vuln.get('description', 'No description')}\n"
+                cve_info += "\n" + "-"*50 + "\n\n"
+            
+            cve_text.insert('1.0', cve_info)
+            cve_text.config(state='disabled')
+        
+        # SSL Tab
+        if result.get('ssl_info'):
+            ssl_frame = ttk.Frame(notebook)
+            notebook.add(ssl_frame, text=f'SSL/TLS ({result.get("ssl_grade", "F")})')
+            
+            ssl_text = tk.Text(ssl_frame, wrap='word', font=('Consolas', 9))
+            ssl_text.pack(fill='both', expand=True, padx=5, pady=5)
+            
+            ssl_info = result['ssl_info']
+            ssl_report = "SSL/TLS CERTIFICATE ANALYSIS\n" + "="*50 + "\n\n"
+            ssl_report += f"Security Grade: {ssl_info.get('grade', 'F')}\n"
+            ssl_report += f"Security Score: {ssl_info.get('score', 0)}/100\n\n"
+            
+            cert = ssl_info.get('certificate', {})
+            if cert:
+                ssl_report += f"Certificate CN: {cert.get('common_name', 'Unknown')}\n"
+                ssl_report += f"Issuer: {cert.get('issuer', {}).get('organizationName', 'Unknown')}\n"
+                ssl_report += f"Valid Until: {cert.get('not_after', 'Unknown')}\n"
+                ssl_report += f"Days Remaining: {cert.get('days_until_expiry', 'Unknown')}\n\n"
+            
+            if ssl_info.get('issues'):
+                ssl_report += "CRITICAL ISSUES:\n"
+                for issue in ssl_info['issues']:
+                    ssl_report += f"  • {issue}\n"
+                ssl_report += "\n"
+            
+            if ssl_info.get('warnings'):
+                ssl_report += "WARNINGS:\n"
+                for warning in ssl_info['warnings']:
+                    ssl_report += f"  • {warning}\n"
+                ssl_report += "\n"
+            
+            if ssl_info.get('info'):
+                ssl_report += "INFORMATION:\n"
+                for info in ssl_info['info']:
+                    ssl_report += f"  • {info}\n"
+            
+            ssl_text.insert('1.0', ssl_report)
+            ssl_text.config(state='disabled')
+        
+        # Service Enumeration Tab
+        if result.get('enum_data'):
+            enum_frame = ttk.Frame(notebook)
+            notebook.add(enum_frame, text=f'Enumeration ({result.get("enum_findings", 0)})')
+            
+            enum_text = tk.Text(enum_frame, wrap='word', font=('Consolas', 9))
+            enum_text.pack(fill='both', expand=True, padx=5, pady=5)
+            
+            enum_data = result['enum_data']
+            enum_report = f"SERVICE ENUMERATION: {enum_data.get('service', 'Unknown')}\n" + "="*50 + "\n\n"
+            
+            details = enum_data.get('details', {})
+            if details:
+                enum_report += "DETAILS:\n"
+                for key, value in details.items():
+                    enum_report += f"  {key}: {value}\n"
+                enum_report += "\n"
+            
+            findings = enum_data.get('findings', [])
+            if findings:
+                enum_report += "FINDINGS:\n"
+                for finding in findings:
+                    enum_report += f"  • {finding}\n"
+                enum_report += "\n"
+            
+            if enum_data.get('error'):
+                enum_report += f"ERROR: {enum_data['error']}\n"
+            
+            enum_text.insert('1.0', enum_report)
+            enum_text.config(state='disabled')
+        
+        # Close button
+        ttk.Button(dialog, text='Close', command=dialog.destroy).pack(pady=10)
 
     def _on_profile(self, _=None):
         p = self.var_profile.get()
@@ -1458,6 +1992,12 @@ class ScannerGUI(tk.Tk):
                 os_detect=self.var_os.get(),
                 timing=self.var_timing.get()
             )
+            
+            # Set advanced feature flags
+            self.scanner.run_cve_detection = self.var_cve.get() and CVE_AVAILABLE
+            self.scanner.run_ssl_analysis = self.var_ssl.get() and SSL_AVAILABLE
+            self.scanner.run_service_enum = self.var_enum.get() and ENUMERATOR_AVAILABLE
+            
         except Exception as e:
             messagebox.showerror('Scanner Error', f'Failed to create scanner: {e}')
             return
@@ -1473,6 +2013,8 @@ class ScannerGUI(tk.Tk):
         self.btn_export_csv.configure(state='disabled')
         self.btn_export_json.configure(state='disabled')
         self.btn_export_html.configure(state='disabled')
+        self.btn_export_pdf.configure(state='disabled')
+        self.btn_visualize.configure(state='disabled')
         self.progress.configure(value=0, maximum=max(len(ports), 1))
         self.var_status.set('Starting scan...')
         self.start_time = time.time()
@@ -1486,6 +2028,8 @@ class ScannerGUI(tk.Tk):
     def _run_scanner(self):
         """Run scanner in separate thread with proper error handling"""
         try:
+            if not self.scanner:
+                return
             # Validate and resolve target
             self.scanner.q.put(('info', 'Resolving target...', None))
             ip = self.scanner.resolve()
@@ -1496,8 +2040,9 @@ class ScannerGUI(tk.Tk):
             
         except Exception as e:
             # Handle any scanner errors
-            self.scanner.q.put(('error', str(e), None))
-            self.scanner.q.put(('done', None, None))
+            if self.scanner:
+                self.scanner.q.put(('error', str(e), None))
+                self.scanner.q.put(('done', None, None))
     
     def _is_valid_ip(self, ip):
         """Validate IP address format"""
@@ -1529,6 +2074,8 @@ class ScannerGUI(tk.Tk):
         self.btn_export_csv.configure(state='disabled')
         self.btn_export_json.configure(state='disabled')
         self.btn_export_html.configure(state='disabled')
+        self.btn_export_pdf.configure(state='disabled')
+        self.btn_visualize.configure(state='disabled')
 
     def _export_csv(self):
         data = self._get_current_data()
@@ -1706,7 +2253,7 @@ class ScannerGUI(tk.Tk):
             if len(banner) > 50:
                 banner = banner[:50] + '...'
             
-        html += f'''
+            html += f'''
                 <tr>
                     <td><strong>{result['port']}</strong></td>
                     <td>{result['ip']}</td>
@@ -1719,6 +2266,8 @@ class ScannerGUI(tk.Tk):
 '''
         
         html += f'''
+            </tbody>
+        </table>
         
         <div class="footer">
             <p>Generated by <span class="dgc-brand">NETWORK PORT SCANNER-DGC</span> on {timestamp}</p>
@@ -1766,47 +2315,59 @@ class ScannerGUI(tk.Tk):
             self.after(500, self._tick)
 
     def _finish(self):
-        if self._scan_done: return
+        if self._scan_done:
+            return
         self._scan_done = True
         
-        # Calculate elapsed time
-        elapsed_time = 0
-        if self.start_time:
-            elapsed_time = time.time() - self.start_time
-            s = int(elapsed_time)
-            self.var_elapsed.set(f'{s // 60:02d}:{s % 60:02d}')
-        
-        n = len(self.scanner.open_ports) if self.scanner else 0
-        self.var_status.set(f'Done  ·  {n} open port(s)')
-        
-        # Reset UI state
-        self.btn_start.configure(state='normal')
-        self.btn_stop.configure(state='disabled')
-        self.btn_export_csv.configure(state='normal' if n else 'disabled')
-        self.btn_export_json.configure(state='normal' if n else 'disabled')
-        self.btn_export_html.configure(state='normal' if n else 'disabled')
-        
-        # Save to database and add to history
-        if n > 0 and self.scanner:
-            try:
-                self.database.save_scan(
-                    self.scanner.target,
-                    self.var_profile.get(),
-                    self.scanner.open_ports,
-                    elapsed_time
-                )
-                self._add_history_tab()
-            except Exception as e:
-                print(f"Database error: {e}")
-        
-        # Reset start time
-        self.start_time = None
+        try:
+            # Calculate elapsed time
+            elapsed_time = 0
+            if self.start_time:
+                elapsed_time = time.time() - self.start_time
+                s = int(elapsed_time)
+                self.var_elapsed.set(f'{s // 60:02d}:{s % 60:02d}')
+            
+            n = len(self.scanner.open_ports) if self.scanner else 0
+            self.var_status.set(f'Done  ·  {n} open port(s)')
+            
+            # Reset UI state
+            self.btn_start.configure(state='normal')
+            self.btn_stop.configure(state='disabled')
+            self.btn_export_csv.configure(state='normal' if n else 'disabled')
+            self.btn_export_json.configure(state='normal' if n else 'disabled')
+            self.btn_export_html.configure(state='normal' if n else 'disabled')
+            self.btn_export_pdf.configure(state='normal' if n else 'disabled')
+            self.btn_visualize.configure(state='normal' if n else 'disabled')
+            
+            # Save to database and add to history
+            if n > 0 and self.scanner:
+                try:
+                    if self.database:
+                        self.database.save_scan(
+                            self.scanner.target,
+                            self.var_profile.get(),
+                            self.scanner.open_ports,
+                            elapsed_time
+                        )
+                    self._add_history_tab()
+                except Exception as e:
+                    print(f"Database error: {e}")
+            
+            # Reset start time
+            self.start_time = None
+        except Exception as e:
+            print(f"Finish error: {e}")
+            self.btn_start.configure(state='normal')
+            self.btn_stop.configure(state='disabled')
 
     def _poll(self):
-        if not self.scanner: return
+        if not self.scanner:
+            return
         try:
-            while True:
+            processed = 0
+            while processed < 10:  # Process max 10 items per poll
                 kind, a, b = self.scanner.q.get_nowait()
+                processed += 1
                 if kind == 'open':
                     result = a
                     if hasattr(self, 'current_tree') and self.current_tree:
@@ -1815,13 +2376,29 @@ class ScannerGUI(tk.Tk):
                         access_url = self._generate_url(resolved_ip, result['port'], result['service'])
                         
                         # Insert with enhanced formatting
-                        status_display = '✓ OPEN' if result['status'] == 'open' else '⚠ OPEN|FILTERED'
-                        banner_display = result.get('banner') or ''
-                        if banner_display:
-                            banner_display = str(banner_display)[:50].replace('\n', ' ').replace('\r', '')
+                        status_display = '✓ OPEN' if result['status'] == 'open' else '⚠ FILTERED'
                         
-                        # Show specific OS or empty if not detected yet
-                        os_display = result.get('os_guess') or ''
+                        # Get banner - show actual banner or service name
+                        banner_display = result.get('banner', '')
+                        if not banner_display or banner_display == 'None' or banner_display is None:
+                            banner_display = f"{result.get('service', 'Unknown')} Service"
+                        else:
+                            # Clean and truncate banner
+                            banner_display = str(banner_display)[:100].replace('\n', ' ').replace('\r', ' ')
+                            banner_display = ' '.join(banner_display.split())  # Remove extra spaces
+                        
+                        # Add CVE/SSL/Enum info to banner if available
+                        if result.get('cve_count', 0) > 0:
+                            banner_display += f" [CVE: {result['cve_count']}]"
+                        if result.get('ssl_grade'):
+                            banner_display += f" [SSL: {result['ssl_grade']}]"
+                        if result.get('enum_findings', 0) > 0:
+                            banner_display += f" [Findings: {result['enum_findings']}]"
+                        
+                        # Show specific OS or use detected OS
+                        os_display = result.get('os_guess', '')
+                        if not os_display or os_display == 'None' or os_display is None:
+                            os_display = self.scanner.os_guess if (self.scanner and self.scanner.os_guess) else 'Unknown'
                         
                         item = self.current_tree.insert('', 'end', values=(
                             result['port'], 
@@ -1858,25 +2435,158 @@ class ScannerGUI(tk.Tk):
                     return
         except queue.Empty:
             pass
-        if self.scanner_thread and self.scanner_thread.is_alive():
-            self.after(self._poll_ms, self._poll)
-        else:
-            self._finish()
+        except Exception as e:
+            print(f"Poll error: {e}")
+        
+        # Continue polling if scanner is still running
+        try:
+            if self.scanner_thread and self.scanner_thread.is_alive():
+                self.after(self._poll_ms, self._poll)
+            elif not self._scan_done:
+                self._finish()
+        except:
+            pass
+
+    def _export_pdf(self):
+        """Export scan results to PDF"""
+        if not PDF_AVAILABLE:
+            messagebox.showerror('PDF Export', 'PDF export not available. Install reportlab: pip install reportlab')
+            return
+        data = self._get_current_data()
+        if not data:
+            messagebox.showinfo('Export', 'No data to export.')
+            return
+        path = filedialog.asksaveasfilename(title='Export PDF - NETWORK PORT SCANNER-DGC',
+            defaultextension='.pdf', initialfile=f'DGC_scan_report_{int(time.time())}.pdf',
+            filetypes=[('PDF', '*.pdf'), ('All', '*.*')])
+        if not path: return
+        try:
+            from pdf_report import PDFReportGenerator
+            pdf_gen = PDFReportGenerator()
+            
+            # Prepare scan data in the format expected by PDF generator
+            scan_data = {
+                'target': self.var_target.get(),
+                'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'profile': self.var_profile.get(),
+                'protocol': 'UDP' if self.var_udp.get() else 'TCP',
+                'banner_grab': self.var_banner.get(),
+                'os_detect': self.var_os.get(),
+                'timing': self.var_timing.get(),
+                'total_ports_scanned': len(self.scanner.ports) if self.scanner else 0,
+                'scan_duration': time.time() - self.start_time if self.start_time else 0,
+                'results': data,
+                'vulnerabilities': {},  # Add CVE data if available
+                'ssl_analysis': {}  # Add SSL data if available
+            }
+            
+            pdf_gen.generate_report(scan_data, path)
+            messagebox.showinfo('Exported', f'PDF report exported to:\n{path}')
+        except ImportError:
+            messagebox.showerror('PDF Export Error', 'PDF library not installed. Run: pip install reportlab')
+        except Exception as e:
+            messagebox.showerror('PDF Export Error', f'Failed to generate PDF: {e}')
+    
+    def _schedule_scan(self):
+        """Schedule recurring scans"""
+        if not SCHEDULER_AVAILABLE:
+            messagebox.showerror('Scheduler', 'Scheduler not available.')
+            return
+        dialog = tk.Toplevel(self)
+        dialog.title('Schedule Scan - NETWORK PORT SCANNER-DGC')
+        dialog.geometry('400x300')
+        dialog.resizable(False, False)
+        ttk.Label(dialog, text='Schedule Recurring Scan', font=('Segoe UI', 12, 'bold')).pack(pady=10)
+        frame = ttk.Frame(dialog)
+        frame.pack(padx=20, pady=10, fill='both', expand=True)
+        ttk.Label(frame, text='Frequency:').grid(row=0, column=0, sticky='w', pady=5)
+        freq_var = tk.StringVar(value='daily')
+        freq_combo = ttk.Combobox(frame, textvariable=freq_var, values=['hourly', 'daily', 'weekly'], state='readonly')
+        freq_combo.grid(row=0, column=1, sticky='ew', pady=5)
+        ttk.Label(frame, text='Time (HH:MM):').grid(row=1, column=0, sticky='w', pady=5)
+        time_var = tk.StringVar(value='00:00')
+        time_entry = ttk.Entry(frame, textvariable=time_var)
+        time_entry.grid(row=1, column=1, sticky='ew', pady=5)
+        def save_schedule():
+            try:
+                if self.scheduler:
+                    schedule_info = {'target': self.var_target.get(), 'ports': self.var_ports.get(),
+                        'profile': self.var_profile.get(), 'frequency': freq_var.get(), 'time': time_var.get()}
+                    self.scheduler.add_schedule(schedule_info)
+                    messagebox.showinfo('Scheduled', f'Scan scheduled {freq_var.get()} at {time_var.get()}')
+                    dialog.destroy()
+            except Exception as e:
+                messagebox.showerror('Schedule Error', str(e))
+        ttk.Button(dialog, text='Save Schedule', command=save_schedule).pack(pady=10)
+        ttk.Button(dialog, text='Cancel', command=dialog.destroy).pack()
+    
+    def _visualize_network(self):
+        """Generate network visualization"""
+        if not VISUALIZER_AVAILABLE:
+            messagebox.showerror('Visualizer', 'Network visualizer not available.')
+            return
+        data = self._get_current_data()
+        if not data:
+            messagebox.showinfo('Visualize', 'No data to visualize.')
+            return
+        path = filedialog.asksaveasfilename(title='Save Network Visualization - NETWORK PORT SCANNER-DGC',
+            defaultextension='.html', initialfile=f'DGC_network_map_{int(time.time())}.html',
+            filetypes=[('HTML', '*.html'), ('All', '*.*')])
+        if not path: return
+        try:
+            from network_visualizer import NetworkVisualizer
+            viz = NetworkVisualizer()
+            
+            # Add hosts and services from scan data
+            target_ip = self._get_resolved_ip()
+            viz.add_host(target_ip, self.var_target.get(), self.scanner.os_guess if self.scanner else 'Unknown', [d['port'] for d in data])
+            
+            for result in data:
+                viz.add_service(target_ip, result['port'], result['service'], result.get('banner'))
+            
+            # Generate HTML map
+            viz.generate_html_map(path)
+            messagebox.showinfo('Visualization Created', f'Network map saved to:\n{path}')
+            import webbrowser
+            webbrowser.open(path)
+        except Exception as e:
+            messagebox.showerror('Visualization Error', f'Failed to create visualization: {e}')
+
+
+    def _on_close(self):
+        """Handle window close event"""
+        try:
+            if self.scanner:
+                self.scanner.stop()
+            if self.scanner_thread and self.scanner_thread.is_alive():
+                self.scanner_thread.join(timeout=2.0)
+        except:
+            pass
+        self.destroy()
 
 
 # ─────────────────────────────────────────────
 #  Entry point
 # ─────────────────────────────────────────────
 def main():
-    if sys.platform.startswith('win'):
-        try:
-            import ctypes
-            ctypes.windll.kernel32.SetConsoleMode(
-                ctypes.windll.kernel32.GetStdHandle(-10), 7)
-        except OSError:
-            pass
-    ScannerGUI().mainloop()
+    try:
+        if sys.platform.startswith('win'):
+            try:
+                import ctypes
+                ctypes.windll.kernel32.SetConsoleMode(
+                    ctypes.windll.kernel32.GetStdHandle(-10), 7)
+            except:
+                pass
+        app = ScannerGUI()
+        app.mainloop()
+    except Exception as e:
+        print(f"Application error: {e}")
+        import traceback
+        traceback.print_exc()
+        input("Press Enter to exit...")
 
 
 if __name__ == '__main__':
     main()
+
+
